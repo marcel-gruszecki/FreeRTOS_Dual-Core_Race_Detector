@@ -17,10 +17,10 @@ is actually reachable in the full interleaving state space.
    value checked, does every write hold a mutex, do both cores share a common
    mutex for each variable — and prints warnings for anything suspicious.
 3. It emits `scenarios.h`, encoding both tasks as instruction streams.
-4. It compiles and runs `main.cpp`, which builds an `InterleavingZdd`
-   (`include/InterleavingZdd.hpp`) — a [tdzdd](https://github.com/kunisura/TdZdd)
-   DD specification that models every interleaving of the two streams while
-   respecting mutual exclusion on mutexes.
+4. It compiles and runs `main.cpp`, which defines `InterleavingZdd` — a
+   [tdzdd](https://github.com/kunisura/TdZdd) DD specification that models
+   every interleaving of the two streams while respecting mutual exclusion on
+   mutexes.
 5. `tdzdd::DdStructure::zddCardinality()` gives the *exact* size of the
    interleaving state space, and a second pass per shared variable counts how
    many of those interleavings contain an unsynchronized concurrent write —
@@ -52,8 +52,7 @@ directly.
 | Path                             | Purpose                                                    |
 |-----------------------------------|-------------------------------------------------------------|
 | `analyzer.py`                     | Parses source input and generates `scenarios.h`             |
-| `main.cpp`                        | Entry point; runs the ZDD analysis and prints the report     |
-| `include/InterleavingZdd.hpp`     | The tdzdd DD specification at the core of the analysis       |
+| `main.cpp`                        | Entry point and `InterleavingZdd` DD specification, the core of the analysis |
 | `example_scenario.cpp`            | Sample dual-core FreeRTOS input with two intentional races   |
 | `tdzdd/`                          | Vendored third-party library (see below)                    |
 

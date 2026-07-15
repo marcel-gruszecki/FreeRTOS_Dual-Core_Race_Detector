@@ -249,7 +249,7 @@ if __name__ == "__main__":
     generate_header(instructions, var_to_id, mutex_to_id)
 
     print("Compiling main.cpp (g++)...")
-    compile_res = subprocess.run(["g++", "-std=c++17", "-I.", "-Iinclude", "main.cpp", "-o", "main"],
+    compile_res = subprocess.run(["g++", "-std=c++17", "main.cpp", "-o", "main"],
                                  capture_output=True, text=True)
 
     if compile_res.returncode != 0:

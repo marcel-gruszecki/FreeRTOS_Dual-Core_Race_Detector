@@ -3,11 +3,93 @@
 // include path. Builds an InterleavingZdd over the parsed instruction
 // streams, reports the exact size of the interleaving state space, and then
 // checks each shared variable for a reachable data race.
-#include "InterleavingZdd.hpp"
+#include "tdzdd/DdSpec.hpp"
 #include "tdzdd/DdStructure.hpp"
 #include <vector>
 #include <string>
 #include <iostream>
+#include <algorithm>
+
+enum OpType { OP_LOCK, OP_UNLOCK, OP_WRITE };
+
+struct Instruction {
+    OpType op;
+    int var_id   = -1;
+    int mutex_id = -1;
+};
+
+class InterleavingZdd : public tdzdd::PodArrayDdSpec<InterleavingZdd, int, 2> {
+    std::vector<Instruction> core0;
+    std::vector<Instruction> core1;
+    int N, M, V;
+    bool count_only_races;
+    int focus_var;
+
+
+    int stateSize() const { return 3 + M + 2 * V; }
+
+public:
+    InterleavingZdd(const std::vector<Instruction>& c0,
+                    const std::vector<Instruction>& c1,
+                    int num_mutexes, int num_vars,
+                    bool count_only_races = false,
+                    int focus_var = -1)
+        : core0(c0), core1(c1), N((int)(c0.size() + c1.size())),
+          M(num_mutexes), V(num_vars),
+          count_only_races(count_only_races), focus_var(focus_var) {
+        setArraySize(stateSize());
+    }
+
+    int getRoot(int* state) const {
+        for (int i = 0; i < stateSize(); i++) state[i] = 0;
+        return N;
+    }
+
+    int getChild(int* state, int level, int value) const {
+        int& pc0 = state[0];
+        int& pc1 = state[1];
+        int* mutex_owner      = state + 2;
+        int* last_writer_core = state + 2 + M;
+        int* last_writer_mask = state + 2 + M + V;
+        int& race             = state[2 + M + 2 * V];
+
+        int own_core = (value == 1) ? 1 : 2;
+        int& pc = (value == 1) ? pc0 : pc1;
+        const std::vector<Instruction>& stream = (value == 1) ? core0 : core1;
+
+        if (pc >= (int)stream.size()) return 0;
+        const Instruction& ins = stream[pc];
+        pc++;
+
+        if (ins.op == OP_LOCK) {
+            int m = ins.mutex_id;
+            if (mutex_owner[m] != 0 && mutex_owner[m] != own_core) return 0;
+            mutex_owner[m] = own_core;
+        } else if (ins.op == OP_UNLOCK) {
+            int m = ins.mutex_id;
+            if (mutex_owner[m] == own_core) mutex_owner[m] = 0;
+        } else if (ins.op == OP_WRITE) {
+            int v = ins.var_id;
+            int held_mask = 0;
+            for (int m = 0; m < M; m++)
+                if (mutex_owner[m] == own_core) held_mask |= (1 << m);
+
+            if (last_writer_core[v] != 0 && last_writer_core[v] != own_core &&
+                (held_mask & last_writer_mask[v]) == 0) {
+                if (focus_var == -1 || focus_var == v) race = 1;
+            }
+            last_writer_core[v] = own_core;
+            last_writer_mask[v] = held_mask;
+        }
+
+        level--;
+        if (level == 0) {
+            if (count_only_races && race == 0) return 0;
+            return -1;
+        }
+        return level;
+    }
+};
 
 int main() {
     #include "scenarios.h"
